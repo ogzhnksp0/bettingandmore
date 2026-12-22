@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BahisLab" />
+  <meta name="theme-color" content="#10b981" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>BahisLab — Mobil Tahmin & Otomatik Kasa Çizelgesi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            surface: {
+              900: '#090d16',
+              800: '#111827',
+              700: '#1e293b',
+              600: '#2a3649',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090d16;
+      color: #f1f5f9;
+      padding-bottom: 5rem;
+    }
+    @media (min-width: 768px) {
+      body { padding-bottom: 1.5rem; }
+    }
+    input[type="range"] { accent-color: #10b981; }
+    input[type="checkbox"] { accent-color: #10b981; }
+    .heatmap-cell {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .heatmap-cell:hover {
+      transform: scale(1.06);
+      z-index: 10;
+      box-shadow: 0 0 0 2px #10b981;
+    }
+    .tab-btn.active {
+      background-color: #10b981;
+      color: #052e16;
+      font-weight: 700;
+    }
+    .bottom-tab.active {
+      color: #10b981;
+    }
+    .filter-pill.active {
+      background-color: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.6);
+      color: #6ee7b7;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-20 md:bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+    <div class="flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-surface-800 px-4 py-3 text-sm font-medium text-emerald-300 shadow-2xl">
+      <i data-lucide="check-circle-2" class="h-4 w-4 shrink-0"></i>
+      <span id="toast-msg">Bildirim</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-surface-900/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-slate-950 shadow-lg shadow-emerald-900/30">
+          <i data-lucide="bar-chart-3" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white sm:text-lg">BahisLab Mobil</h1>
+          <p id="header-subtitle" class="text-xs text-slate-400">22 Aralık 2026 Salı · Poisson · EV & Kelly</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Tabs -->
+      <nav class="hidden md:flex items-center gap-1 rounded-xl border border-slate-800 bg-surface-800 p-1 overflow-x-auto no-scrollbar">
+        <button data-tab="bulletin" class="tab-btn active flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-slate-300 transition hover:text-white">
+          <i data-lucide="calendar-days" class="h-4 w-4"></i>
+          <span>Günün Bülteni</span>
+        </button>
+        <button data-tab="poisson" class="tab-btn flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-slate-300 transition hover:text-white">
+          <i data-lucide="calculator" class="h-4 w-4"></i>
+          <span>Maç Analizi</span>
+        </button>
+        <button data-tab="value" class="tab-btn flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-slate-300 transition hover:text-white">
+          <i data-lucide="percent" class="h-4 w-4"></i>
+          <span>Oran & EV</span>
+        </button>
+        <button data-tab="tracker" class="tab-btn flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-slate-300 transition hover:text-white">
+          <i data-lucide="clipboard-list" class="h-4 w-4"></i>
+          <span>Analiz Listem</span>
+          <span id="tracker-badge" class="ml-0.5 rounded-full bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">0</span>
+        </button>
+        <button data-tab="update" class="tab-btn flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-slate-300 transition hover:text-white">
+          <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+          <span>Güncelle & App</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6">
+    <!-- TAB 0: DAILY BULLETIN & AUTO BANKROLL TABLE -->
+    <section id="tab-bulletin" class="space-y-6">
+      <!-- Hero Bankroll Panel -->
+      <div class="rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/40 via-surface-800 to-surface-800 p-5 shadow-xl">
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-center">
+          <div class="lg:col-span-5 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="bulletin-date-badge" class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                <i data-lucide="radio" class="h-3 w-3"></i>
+                22 Aralık 2026 Salı · Güncel Bülten
+              </span>
+            </div>
+            <label for="bulletin-bankroll" class="block text-sm font-semibold text-white">Kasanızı Girin (TL)</label>
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1">
+                <input id="bulletin-bankroll" type="number" min="100" step="100" value="10000"
+                  class="w-full rounded-xl border border-emerald-500/40 bg-surface-900 px-4 py-3 pr-12 font-mono text-2xl font-extrabold text-white outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20" />
+                <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">TL</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-quick-bank="1000" class="quick-bank-btn rounded-lg border border-slate-700 bg-surface-900/80 px-2.5 py-1 text-xs font-mono font-medium text-slate-300 hover:border-emerald-500 hover:text-emerald-300 transition">1.000</button>
+              <button data-quick-bank="5000" class="quick-bank-btn rounded-lg border border-slate-700 bg-surface-900/80 px-2.5 py-1 text-xs font-mono font-medium text-slate-300 hover:border-emerald-500 hover:text-emerald-300 transition">5.000</button>
+              <button data-quick-bank="10000" class="quick-bank-btn rounded-lg border border-slate-700 bg-surface-900/80 px-2.5 py-1 text-xs font-mono font-medium text-slate-300 hover:border-emerald-500 hover:text-emerald-300 transition">10.000</button>
+              <button data-quick-bank="25000" class="quick-bank-btn rounded-lg border border-slate-700 bg-surface-900/80 px-2.5 py-1 text-xs font-mono font-medium text-slate-300 hover:border-emerald-500 hover:text-emerald-300 transition">25.000</button>
+              <button data-quick-bank="50000" class="quick-bank-btn rounded-lg border border-slate-700 bg-surface-900/80 px-2.5 py-1 text-xs font-mono font-medium text-slate-300 hover:border-emerald-500 hover:text-emerald-300 transition">50.000</button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 space-y-3">
+            <label for="bulletin-strategy" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Otomatik Dağıtım Stratejisi</label>
+            <select id="bulletin-strategy" class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2.5 text-sm font-medium text-white outline-none focus:border-emerald-500">
+              <option value="confidence" selected>Güven Ağırlıklı (Tam Kasa)</option>
+              <option value="equal">Eşit Dağıtım (Flat · Tam Kasa)</option>
+              <option value="safe50">Korumalı Mod (Kasanın %50'si)</option>
+              <option value="safe25">Muhafazakar (Kasanın %25'i)</option>
+            </select>
+            <p id="strategy-desc" class="text-xs text-slate-400 leading-relaxed">
+              Seçili maçlara model güven oranına göre ağırlıklı tutar dağıtır; kasa tek dokunuşla otomatik bölünür.
+            </p>
+          </div>
+
+          <div class="lg:col-span-3 flex flex-col gap-2">
+            <button id="add-selected-to-tracker" class="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-400">
+              <i data-lucide="plus-circle" class="h-4 w-4"></i>
+              Seçili Planı Listeme Aktar
+            </button>
+            <button id="toggle-all-matches" class="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 bg-surface-900 px-4 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white">
+              <i data-lucide="check-square" class="h-3.5 w-3.5"></i>
+              Tümünü Seç / Kaldır
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary KPIs -->
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="rounded-2xl border border-slate-800 bg-surface-800 p-4">
+          <div class="text-xs text-slate-400">Dağıtılan Toplam</div>
+          <div id="sum-stake" class="mt-1 font-mono text-xl sm:text-2xl font-extrabold text-white">0 TL</div>
+          <div id="sum-count" class="mt-1 text-[11px] text-slate-400">0 maç seçili</div>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-surface-800 p-4">
+          <div class="text-xs text-slate-400">Brüt Kazanç (Tümü)</div>
+          <div id="sum-gross" class="mt-1 font-mono text-xl sm:text-2xl font-extrabold text-emerald-400">0 TL</div>
+          <div id="sum-avg-odds" class="mt-1 text-[11px] text-slate-400">Ort. oran: 0.00</div>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-surface-800 p-4">
+          <div class="text-xs text-slate-400">Net Kâr (Tümü Tutarsa)</div>
+          <div id="sum-net" class="mt-1 font-mono text-xl sm:text-2xl font-extrabold text-emerald-300">+0 TL</div>
+          <div id="sum-roi-pot" class="mt-1 text-[11px] text-emerald-400/80">+%0.0 potansiyel getiri</div>
+        </div>
+        <div class="rounded-2xl border border-amber-500/25 bg-surface-800 p-4">
+          <div class="text-xs text-slate-400">Kombine Kupon</div>
+          <div id="sum-combo-odds" class="mt-1 font-mono text-lg sm:text-xl font-extrabold text-amber-400">1.00 oran</div>
+          <div id="sum-combo-win" class="mt-1 text-[11px] text-slate-300">Kasanın %10'u ile: 0 TL</div>
+        </div>
+      </div>
+
+      <!-- Filters + Table -->
+      <div class="rounded-2xl border border-slate-800 bg-surface-800 overflow-hidden shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-3.5 sm:px-5">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Güncel Maç Programı & Otomatik Kazanç Çizelgesi</h2>
+            <p class="text-xs text-slate-400">Kasa değiştikçe her maçın tutarı ve olası net kazancı anında yeniden hesaplanır.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button data-filter="all" class="filter-pill active rounded-lg border border-slate-700 bg-surface-900 px-2.5 py-1 text-xs font-medium text-slate-300 transition">Tümü</button>
+            <button data-filter="iddaa" class="filter-pill rounded-lg border border-slate-700 bg-surface-900 px-2.5 py-1 text-xs font-medium text-slate-300 transition">İddaa Oranları</button>
+            <button data-filter="featured" class="filter-pill rounded-lg border border-slate-700 bg-surface-900 px-2.5 py-1 text-xs font-medium text-slate-300 transition">Öne Çıkanlar</button>
+            <button data-filter="highconf" class="filter-pill rounded-lg border border-slate-700 bg-surface-900 px-2.5 py-1 text-xs font-medium text-slate-300 transition">Yüksek Güven (%55+)</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-800 bg-surface-900/60 text-[11px] uppercase tracking-wider text-slate-400">
+                <th class="px-3 py-3 text-center w-10">Seç</th>
+                <th class="px-3 py-3">Saat / Lig</th>
+                <th class="px-3 py-3">Karşılaşma</th>
+                <th class="px-3 py-3">Tahmin</th>
+                <th class="px-3 py-3 text-center">Oran</th>
+                <th class="px-3 py-3 text-center">Güven*</th>
+                <th class="px-3 py-3 text-right">Yatırılacak</th>
+                <th class="px-3 py-3 text-right">Brüt Kazanç</th>
+                <th class="px-3 py-3 text-right">Net Kâr</th>
+                <th class="px-3 py-3 text-center">Detay</th>
+              </tr>
+            </thead>
+            <tbody id="bulletin-body" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+        <div class="border-t border-slate-800/70 bg-surface-900/40 px-4 py-2.5 text-[11px] text-slate-400 flex flex-wrap justify-between gap-2 sm:px-5">
+          <span>* Güven yüzdesi, güncel piyasa 1-X-2 oranlarının marjdan arındırılmış olasılığıdır (tahmini).</span>
+          <span id="bulletin-source-note">Kaynak: İddaa bülteni & küresel ortalama oranlar (22 Aralık 2026 Salı)</span>
+        </div>
+      </div>
+
+      <!-- Profit Distribution Chart -->
+      <div class="rounded-2xl border border-slate-800 bg-surface-800 p-4 sm:p-5 shadow-xl">
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Seçili Maç Bazlı Yatırım ve Potansiyel Net Kâr (TL)</h3>
+          <span class="text-[11px] text-slate-500">Canlı güncellenir</span>
+        </div>
+        <div class="relative h-64">
+          <canvas id="bulletinChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Info Note -->
+      <div class="rounded-2xl border border-slate-800 bg-surface-800/60 p-4 flex items-start gap-3 text-xs text-slate-300">
+        <i data-lucide="info" class="h-4 w-4 text-sky-400 shrink-0 mt-0.5"></i>
+        <div>
+          <strong class="text-white">Ek Bilgi — Fenerbahçe vs Erzincanspor (20:30, Ziraat Türkiye Kupası):</strong>
+          İddaa programında Fenerbahçe galibiyetine oran kapalı, beraberliğe <span class="font-mono text-amber-300">10.40</span>, Erzincanspor galibiyetine <span class="font-mono text-amber-300">15.15</span> oran verilmiştir. MS 1 oranı açık olmadığı için otomatik kasa dağıtım çizelgesinin dışında tutulmuştur.
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: POISSON MATCH ANALYSIS -->
+    <section id="tab-poisson" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-surface-800/80 p-4">
+        <div class="flex items-center gap-2 text-xs font-medium text-slate-400">
+          <i data-lucide="sparkles" class="h-4 w-4 text-emerald-400"></i>
+          <span>Hızlı Senaryo (Örnek Modeller):</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button data-preset="derbi" class="preset-btn rounded-lg border border-slate-700 bg-surface-700 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-emerald-500/60 hover:text-emerald-300">Dengeli Derbi</button>
+          <button data-preset="favori" class="preset-btn rounded-lg border border-slate-700 bg-surface-700 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-emerald-500/60 hover:text-emerald-300">Favori Ev Sahibi</button>
+          <button data-preset="gollu" class="preset-btn rounded-lg border border-slate-700 bg-surface-700 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-emerald-500/60 hover:text-emerald-300">Gollü Maç (Üst)</button>
+          <button data-preset="kisir" class="preset-btn rounded-lg border border-slate-700 bg-surface-700 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-emerald-500/60 hover:text-emerald-300">Defansif Maç (Alt)</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div class="lg:col-span-5 space-y-4">
+          <div class="rounded-2xl border border-slate-800 bg-surface-800 p-5 shadow-xl">
+            <div class="mb-4 flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                <i data-lucide="sliders-horizontal" class="h-4 w-4 text-emerald-400"></i>
+                Takım Verileri ve Güç Girişi
+              </h2>
+              <div class="flex rounded-lg border border-slate-700 bg-surface-900 p-0.5 text-[11px]">
+                <button id="mode-stats" class="rounded-md bg-slate-700 px-2 py-1 font-semibold text-white transition">Ort. Gol</button>
+                <button id="mode-xg" class="rounded-md px-2 py-1 font-medium text-slate-400 transition hover:text-white">Doğrudan xG</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-4">
+              <div>
+                <label class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-400">Ev Sahibi</label>
+                <input id="home-name" type="text" value="Inter" class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 text-sm font-medium text-white outline-none transition focus:border-emerald-500" />
+              </div>
+              <div>
+                <label class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-400">Deplasman</label>
+                <input id="away-name" type="text" value="Lazio" class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 text-sm font-medium text-white outline-none transition focus:border-emerald-500" />
+              </div>
+            </div>
+
+            <div id="panel-stats" class="space-y-4">
+              <div class="grid grid-cols-2 gap-3">
+                <div class="rounded-xl border border-slate-700/70 bg-surface-900/60 p-3 space-y-3">
+                  <div class="text-xs font-semibold text-emerald-400">Ev Sahibi İstatistik</div>
+                  <div>
+                    <div class="flex justify-between text-xs mb-1">
+                      <span class="text-slate-400">Attığı Ort.</span>
+                      <span id="val-home-att" class="font-mono font-semibold text-white">1.65</span>
+                    </div>
+                    <input id="home-att" type="range" min="0.2" max="3.5" step="0.05" value="1.65" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-xs mb-1">
+                      <span class="text-slate-400">Yediği Ort.</span>
+                      <span id="val-home-def" class="font-mono font-semibold text-white">1.05</span>
+                    </div>
+                    <input id="home-def" type="range" min="0.2" max="3.0" step="0.05" value="1.05" class="w-full" />
+                  </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-700/70 bg-surface-900/60 p-3 space-y-3">
+                  <div class="text-xs font-semibold text-sky-400">Deplasman İstatistik</div>
+                  <div>
+                    <div class="flex justify-between text-xs mb-1">
+                      <span class="text-slate-400">Attığı Ort.</span>
+                      <span id="val-away-att" class="font-mono font-semibold text-white">1.45</span>
+                    </div>
+                    <input id="away-att" type="range" min="0.2" max="3.5" step="0.05" value="1.45" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-xs mb-1">
+                      <span class="text-slate-400">Yediği Ort.</span>
+                      <span id="val-away-def" class="font-mono font-semibold text-white">1.20</span>
+                    </div>
+                    <input id="away-def" type="range" min="0.2" max="3.0" step="0.05" value="1.20" class="w-full" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-400">Lig Gol Ort. (Takım)</span>
+                    <span id="val-league-avg" class="font-mono font-semibold text-white">1.35</span>
+                  </div>
+                  <input id="league-avg" type="range" min="0.8" max="2.0" step="0.05" value="1.35" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-400">Saha Avantajı</span>
+                    <span id="val-home-adv" class="font-mono font-semibold text-white">1.12x</span>
+                  </div>
+                  <input id="home-adv" type="range" min="1.0" max="1.35" step="0.01" value="1.12" class="w-full" />
+                </div>
+              </div>
+            </div>
+
+            <div id="panel-xg" class="hidden space-y-4">
+              <div class="grid grid-cols-2 gap-3">
+                <div class="rounded-xl border border-slate-700/70 bg-surface-900/60 p-3">
+                  <div class="flex justify-between text-xs mb-2">
+                    <span class="font-semibold text-emerald-400">Ev Sahibi xG (λ₁)</span>
+                    <span id="val-direct-home-xg" class="font-mono font-bold text-white">1.55</span>
+                  </div>
+                  <input id="direct-home-xg" type="range" min="0.1" max="4.0" step="0.05" value="1.55" class="w-full" />
+                </div>
+                <div class="rounded-xl border border-slate-700/70 bg-surface-900/60 p-3">
+                  <div class="flex justify-between text-xs mb-2">
+                    <span class="font-semibold text-sky-400">Deplasman xG (λ₂)</span>
+                    <span id="val-direct-away-xg" class="font-mono font-bold text-white">1.15</span>
+                  </div>
+                  <input id="direct-away-xg" type="range" min="0.1" max="4.0" step="0.05" value="1.15" class="w-full" />
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-5 grid grid-cols-3 gap-2 rounded-xl border border-slate-700/60 bg-surface-900 p-3 text-center">
+              <div>
+                <div class="text-[11px] text-slate-400">Ev Beklenen (λ₁)</div>
+                <div id="out-lambda-home" class="mt-0.5 font-mono text-lg font-bold text-emerald-400">1.64</div>
+              </div>
+              <div class="border-x border-slate-800">
+                <div class="text-[11px] text-slate-400">Toplam Gol</div>
+                <div id="out-lambda-total" class="mt-0.5 font-mono text-lg font-bold text-white">2.77</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-slate-400">Dep. Beklenen (λ₂)</div>
+                <div id="out-lambda-away" class="mt-0.5 font-mono text-lg font-bold text-sky-400">1.13</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/50 to-surface-800 p-5 shadow-xl">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                  <i data-lucide="zap" class="h-3 w-3"></i>
+                  Modelin En Olası Senaryosu
+                </span>
+                <h3 id="best-pick-title" class="mt-2 text-lg font-bold text-white">Inter Galibiyeti (MS 1)</h3>
+                <p id="best-pick-desc" class="mt-1 text-xs text-slate-300">Adil oran: 2.02 · En olası skor: 1-1</p>
+              </div>
+              <div class="text-right">
+                <div id="best-pick-prob" class="font-mono text-2xl font-extrabold text-emerald-400">%49.5</div>
+                <div class="text-[11px] text-slate-400">Olasılık</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-5">
+          <div class="rounded-2xl border border-slate-800 bg-surface-800 p-5 shadow-xl">
+            <h2 class="mb-4 text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="trophy" class="h-4 w-4 text-amber-400"></i>
+              Maç Sonucu Olasılıkları ve Adil Oranlar (MS)
+            </h2>
+            <div class="grid grid-cols-3 gap-3 mb-4">
+              <div class="rounded-xl border border-emerald-500/20 bg-surface-900 p-3 text-center">
+                <div class="text-xs text-slate-400">MS 1 (Ev)</div>
+                <div id="prob-ms1" class="mt-1 font-mono text-xl font-extrabold text-emerald-400">%49.5</div>
+                <div class="mt-1 text-[11px] text-slate-400">Adil: <span id="fair-ms1" class="font-mono font-semibold text-slate-200">2.02</span></div>
+              </div>
+              <div class="rounded-xl border border-amber-500/20 bg-surface-900 p-3 text-center">
+                <div class="text-xs text-slate-400">MS X (Berabere)</div>
+                <div id="prob-msx" class="mt-1 font-mono text-xl font-extrabold text-amber-400">%25.1</div>
+                <div class="mt-1 text-[11px] text-slate-400">Adil: <span id="fair-msx" class="font-mono font-semibold text-slate-200">3.98</span></div>
+              </div>
+              <div class="rounded-xl border border-sky-500/20 bg-surface-900 p-3 text-center">
+                <div class="text-xs text-slate-400">MS 2 (Dep.)</div>
+                <div id="prob-ms2" class="mt-1 font-mono text-xl font-extrabold text-sky-400">%25.4</div>
+                <div class="mt-1 text-[11px] text-slate-400">Adil: <span id="fair-ms2" class="font-mono font-semibold text-slate-200">3.94</span></div>
+              </div>
+            </div>
+            <div class="flex h-3.5 w-full overflow-hidden rounded-full bg-surface-900">
+              <div id="bar-ms1" class="bg-emerald-500 transition-all duration-300" style="width: 49.5%"></div>
+              <div id="bar-msx" class="bg-amber-400 transition-all duration-300" style="width: 25.1%"></div>
+              <div id="bar-ms2" class="bg-sky-500 transition-all duration-300" style="width: 25.4%"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div class="rounded-xl border border-slate-800 bg-surface-800 p-3.5">
+              <div class="text-[11px] text-slate-400">1.5 Üst</div>
+              <div id="prob-o15" class="mt-1 font-mono text-lg font-bold text-white">%76.2</div>
+              <div class="text-[11px] text-slate-500">Adil: <span id="fair-o15" class="font-mono text-slate-300">1.31</span></div>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-surface-800 p-3.5">
+              <div class="text-[11px] text-slate-400">2.5 Üst / Alt</div>
+              <div id="prob-o25" class="mt-1 font-mono text-lg font-bold text-emerald-400">%52.3</div>
+              <div class="text-[11px] text-slate-500">Alt: <span id="prob-u25" class="font-mono text-slate-300">%47.7</span></div>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-surface-800 p-3.5">
+              <div class="text-[11px] text-slate-400">3.5 Üst</div>
+              <div id="prob-o35" class="mt-1 font-mono text-lg font-bold text-white">%30.1</div>
+              <div class="text-[11px] text-slate-500">Adil: <span id="fair-o35" class="font-mono text-slate-300">3.32</span></div>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-surface-800 p-3.5">
+              <div class="text-[11px] text-slate-400">KG Var / Yok</div>
+              <div id="prob-btts" class="mt-1 font-mono text-lg font-bold text-amber-400">%54.8</div>
+              <div class="text-[11px] text-slate-500">Yok: <span id="prob-btts-no" class="font-mono text-slate-300">%45.2</span></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div class="rounded-2xl border border-slate-800 bg-surface-800 p-4 shadow-xl">
+              <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Toplam Gol Olasılık Dağılımı</h3>
+              <div class="relative h-56"><canvas id="goalsChart"></canvas></div>
+            </div>
+            <div class="rounded-2xl border border-slate-800 bg-surface-800 p-4 shadow-xl">
+              <div class="mb-3 flex items-center justify-between">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Skor Matrisi (0–4)</h3>
+                <span class="text-[10px] text-slate-500">Satır: Ev · Sütun: Dep</span>
+              </div>
+              <div id="score-matrix" class="grid grid-cols-6 gap-1 text-center text-[11px]"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: VALUE BET & KELLY CRITERION -->
+    <section id="tab-value" class="hidden space-y-6">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
+        <div class="md:col-span-4 rounded-2xl border border-slate-800 bg-surface-800 p-4">
+          <label class="mb-1.5 block text-xs font-medium text-slate-400">Toplam Kasa (TL)</label>
+          <input id="bankroll-input" type="number" min="100" step="100" value="10000" class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 font-mono text-base font-bold text-white outline-none focus:border-emerald-500" />
+        </div>
+        <div class="md:col-span-4 rounded-2xl border border-slate-800 bg-surface-800 p-4">
+          <label class="mb-1.5 block text-xs font-medium text-slate-400">Kelly Kriteri Çarpanı</label>
+          <select id="kelly-fraction" class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 text-sm font-medium text-white outline-none focus:border-emerald-500">
+            <option value="0.25" selected>Çeyrek Kelly (0.25x) — Güvenli</option>
+            <option value="0.5">Yarım Kelly (0.50x) — Dengeli</option>
+            <option value="1">Tam Kelly (1.00x) — Agresif</option>
+          </select>
+        </div>
+        <div class="md:col-span-4 rounded-2xl border border-slate-800 bg-surface-800 p-4 flex flex-col justify-center">
+          <div class="text-xs text-slate-400">Büro Kar Marjı (MS 1-X-2)</div>
+          <div class="mt-1 flex items-baseline gap-2">
+            <span id="bookie-margin" class="font-mono text-2xl font-extrabold text-amber-400">%5.20</span>
+            <span id="bookie-margin-label" class="text-xs text-slate-400">Standart</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-surface-800 overflow-hidden shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-5 py-4">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Oran Gir ve Değerli Bahis (Value Bet) Hesapla</h2>
+            <p class="text-xs text-slate-400">Model olasılıkları <strong id="value-match-label" class="text-slate-200">Inter vs Lazio</strong> maç analizinden otomatik alınır.</p>
+          </div>
+          <span class="rounded-lg bg-surface-900 px-3 py-1.5 text-[11px] text-slate-400">
+            Formül: <span class="font-mono text-emerald-400">EV = (Olasılık × Oran) − 1</span>
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-slate-800 bg-surface-900/60 text-[11px] uppercase tracking-wider text-slate-400">
+                <th class="px-5 py-3">Pazar / Seçenek</th>
+                <th class="px-4 py-3 text-right">Model Olasılığı</th>
+                <th class="px-4 py-3 text-right">Adil Oran</th>
+                <th class="px-4 py-3 text-center">Büro Oranı</th>
+                <th class="px-4 py-3 text-right">Beklenen Değer (EV)</th>
+                <th class="px-4 py-3 text-right">Önerilen Tutar</th>
+                <th class="px-5 py-3 text-center">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="ev-table-body" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SAVED BETS & SIMULATOR TRACKER -->
+    <section id="tab-tracker" class="hidden space-y-6">
+      <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div class="rounded-2xl border border-slate-800 bg-surface-800 p-4">
+          <div class="text-xs text-slate-400">Kayıtlı Analiz</div>
+          <div id="kpi-total" class="mt-1 font-mono text-2xl font-extrabold text-white">0</div>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-surface-800 p-4">
+          <div class="text-xs text-slate-400">İsabet Oranı</div>
+          <div id="kpi-winrate" class="mt-1 font-mono text-2xl font-extrabold text-sky-400">%0.0</div>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-surface-800 p-4">
+          <div class="text-xs text-slate-400">Simüle Kâr / Zarar</div>
+          <div id="kpi-pnl" class="mt-1 font-mono text-2xl font-extrabold text-slate-200">0 TL</div>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-surface-800 p-4">
+          <div class="text-xs text-slate-400">ROI (Getiri Oranı)</div>
+          <div id="kpi-roi" class="mt-1 font-mono text-2xl font-extrabold text-slate-200">%0.0</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div class="lg:col-span-5 rounded-2xl border border-slate-800 bg-surface-800 p-4 shadow-xl">
+          <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Simüle Kasa Eğrisi</h3>
+          <div class="relative h-64"><canvas id="pnlChart"></canvas></div>
+        </div>
+
+        <div class="lg:col-span-7 rounded-2xl border border-slate-800 bg-surface-800 overflow-hidden shadow-xl flex flex-col">
+          <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+            <h3 class="text-sm font-semibold text-white">Kaydedilen Tahminler</h3>
+            <button id="clear-tracker" class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20">
+              Tümünü Temizle
+            </button>
+          </div>
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-slate-800 bg-surface-900/60 text-[11px] uppercase tracking-wider text-slate-400">
+                  <th class="px-4 py-2.5">Maç & Seçim</th>
+                  <th class="px-3 py-2.5 text-right">Oran</th>
+                  <th class="px-3 py-2.5 text-right">Tutar</th>
+                  <th class="px-3 py-2.5 text-center">Durum</th>
+                  <th class="px-3 py-2.5 text-right">Sil</th>
+                </tr>
+              </thead>
+              <tbody id="tracker-body" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+          <div id="tracker-empty" class="py-10 text-center text-xs text-slate-400">
+            Henüz kayıtlı tahmin yok. <span class="text-emerald-400">Günün Bülteni</span> veya <span class="text-emerald-400">Oran & EV</span> sekmesinden seçimleri listeye ekleyebilirsiniz.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: DAILY UPDATE & MOBILE APP INSTALL GUIDE -->
+    <section id="tab-update" class="hidden space-y-6">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <!-- Manual Add Match Form -->
+        <div class="lg:col-span-6 rounded-2xl border border-slate-800 bg-surface-800 p-5 shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="plus-circle" class="h-4 w-4 text-emerald-400"></i>
+              Bültene Yeni Maç / Tahmin Ekle
+            </h2>
+            <button id="reset-bulletin-btn" class="rounded-lg border border-slate-700 bg-surface-900 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-500 hover:text-amber-300 transition">
+              Varsayılana Dön
+            </button>
+          </div>
+          <form id="add-match-form" class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="mb-1 block text-[11px] text-slate-400">Saat</label>
+              <input id="new-time" type="text" placeholder="21:00" value="21:00" required class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="mb-1 block text-[11px] text-slate-400">Lig</label>
+              <input id="new-league" type="text" placeholder="Süper Lig" required class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="mb-1 block text-[11px] text-slate-400">Ev Sahibi</label>
+              <input id="new-home" type="text" placeholder="Takım A" required class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="mb-1 block text-[11px] text-slate-400">Deplasman</label>
+              <input id="new-away" type="text" placeholder="Takım B" required class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="mb-1 block text-[11px] text-slate-400">Tahmin Seçeneği</label>
+              <select id="new-pick" class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500">
+                <option value="MS 1">MS 1</option>
+                <option value="MS X">MS X</option>
+                <option value="MS 2">MS 2</option>
+                <option value="2.5 Üst">2.5 Üst</option>
+                <option value="2.5 Alt">2.5 Alt</option>
+                <option value="KG Var">KG Var</option>
+                <option value="KG Yok">KG Yok</option>
+              </select>
+            </div>
+            <div>
+              <label class="mb-1 block text-[11px] text-slate-400">Tahmin Oranı</label>
+              <input id="new-odd" type="number" step="0.01" min="1.05" max="30" value="1.65" required class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 font-mono text-sm text-white outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="mb-1 block text-[11px] text-slate-400">Tahmini Güven (%)</label>
+              <input id="new-conf" type="number" min="10" max="95" value="60" required class="w-full rounded-xl border border-slate-700 bg-surface-900 px-3 py-2 font-mono text-sm text-white outline-none focus:border-emerald-500" />
+            </div>
+            <div class="flex items-end">
+              <button type="submit" class="w-full rounded-xl bg-emerald-500 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-emerald-400">
+                Maçı Ekle
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- JSON Import/Export -->
+        <div class="lg:col-span-6 rounded-2xl border border-slate-800 bg-surface-800 p-5 shadow-xl space-y-4">
+          <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+            <i data-lucide="file-json" class="h-4 w-4 text-sky-400"></i>
+            Toplu Güncelleme (bulten.json İçe / Dışa Aktar)
+          </h2>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Günlük bülteni JSON olarak indirip yedekleyebilir veya yeni tarihli bir <code class="text-emerald-300">bulten.json</code> dosyasını yükleyerek tüm tahminleri tek seferde güncelleyebilirsiniz.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button id="export-json-btn" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-surface-900 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500 hover:text-emerald-300">
+              <i data-lucide="download" class="h-4 w-4"></i>
+              bulten.json İndir
+            </button>
+            <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-sky-500/20 px-3.5 py-2 text-xs font-semibold text-sky-300 border border-sky-500/40 transition hover:bg-sky-500/30">
+              <i data-lucide="upload" class="h-4 w-4"></i>
+              JSON Dosyası Yükle
+              <input id="import-json-file" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+          <div class="space-y-2">
+            <textarea id="import-json-text" rows="4" placeholder='{"label":"23 Aralık 2026","matches":[...]} şeklinde JSON yapıştırabilirsiniz' class="w-full rounded-xl border border-slate-700 bg-surface-900 p-3 font-mono text-xs text-slate-200 outline-none focus:border-emerald-500"></textarea>
+            <button id="apply-json-text-btn" class="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950">
+              Metindeki JSON'u Uygula
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile PWA Install Instructions -->
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div class="rounded-2xl border border-slate-800 bg-surface-800 p-5 space-y-2">
+          <div class="flex items-center gap-2 text-sm font-bold text-white">
+            <i data-lucide="smartphone" class="h-4 w-4 text-emerald-400"></i>
+            iPhone (Safari) Kurulumu
+          </div>
+          <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300 leading-relaxed">
+            <li>Yayınlanan GitHub Pages adresini Safari'de açın.</li>
+            <li>Alttaki <strong>Paylaş</strong> simgesine dokunun.</li>
+            <li><strong>Ana Ekrana Ekle</strong> seçeneğine basın.</li>
+          </ol>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-surface-800 p-5 space-y-2">
+          <div class="flex items-center gap-2 text-sm font-bold text-white">
+            <i data-lucide="tablet-smartphone" class="h-4 w-4 text-sky-400"></i>
+            Android (Chrome) Kurulumu
+          </div>
+          <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300 leading-relaxed">
+            <li>Yayınlanan adresi Chrome'da açın.</li>
+            <li>Sağ üstteki <strong>⋮</strong> menüsüne dokunun.</li>
+            <li><strong>Uygulamayı yükle / Ana ekrana ekle</strong> deyin.</li>
+          </ol>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-surface-800 p-5 space-y-2">
+          <div class="flex items-center gap-2 text-sm font-bold text-white">
+            <i data-lucide="clock" class="h-4 w-4 text-amber-400"></i>
+            Her Sabah Otomatik Güncelleme
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            İndirebileceğiniz ZIP paketindeki <code>guncelle_bulten.py</code> ve GitHub Actions iş akışı, her gün <strong>09:00 TSİ</strong>'de güncel oranları çekip <code>bulten.json</code> dosyasını yeniler; telefon uygulaması açılışta son bülteni çeker.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Disclaimer -->
+    <footer class="mt-8 rounded-2xl border border-slate-800/80 bg-surface-800/50 p-4 text-center text-xs text-slate-400">
+      Bu araç yalnızca <strong class="text-slate-300">istatistiksel olasılık modellemesi ve simülasyon</strong> amacıyla hazırlanmıştır. Maç oranları anlık değişiklik gösterebilir; hiçbir tahmin kazanç garantisi vermez.
+    </footer>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 flex md:hidden items-center justify-around border-t border-slate-800 bg-surface-900/95 px-2 py-2 backdrop-blur-md">
+    <button data-tab="bulletin" class="bottom-tab active flex flex-col items-center gap-0.5 text-[10px] font-medium text-slate-400">
+      <i data-lucide="calendar-days" class="h-5 w-5"></i>
+      <span>Bülten</span>
+    </button>
+    <button data-tab="poisson" class="bottom-tab flex flex-col items-center gap-0.5 text-[10px] font-medium text-slate-400">
+      <i data-lucide="calculator" class="h-5 w-5"></i>
+      <span>Analiz</span>
+    </button>
+    <button data-tab="value" class="bottom-tab flex flex-col items-center gap-0.5 text-[10px] font-medium text-slate-400">
+      <i data-lucide="percent" class="h-5 w-5"></i>
+      <span>EV/Oran</span>
+    </button>
+    <button data-tab="tracker" class="bottom-tab flex flex-col items-center gap-0.5 text-[10px] font-medium text-slate-400">
+      <i data-lucide="clipboard-list" class="h-5 w-5"></i>
+      <span>Listem</span>
+    </button>
+    <button data-tab="update" class="bottom-tab flex flex-col items-center gap-0.5 text-[10px] font-medium text-slate-400">
+      <i data-lucide="refresh-cw" class="h-5 w-5"></i>
+      <span>Güncelle</span>
+    </button>
+  </nav>
+
+  <script>
+    // --- DEFAULT VERIFIED MATCHES FOR 22 DECEMBER 2026 ---
+    const DEFAULT_BULLETIN = {
+      label: '22 Aralık 2026 Salı',
+      source_note: 'İddaa bülteni & küresel ortalama oranlar (22 Aralık 2026 Salı)',
+      matches: [
+        { id: 'm1', time: '14:30', league: 'Türkiye Kupası', home: 'Konyaspor', away: 'Ümraniyespor', source: 'İddaa', featured: true, pick: 'MS 1', pickOdd: 1.23, odds1X2: { ms1: 1.23, msx: 3.93, ms2: 5.69 }, xg: { h: 1.95, a: 0.75 }, selected: true },
+        { id: 'm2', time: '18:30', league: 'Türkiye Kupası', home: 'Başakşehir FK', away: 'Bursaspor', source: 'İddaa', featured: true, pick: 'MS 1', pickOdd: 1.45, odds1X2: { ms1: 1.45, msx: 3.43, ms2: 3.76 }, xg: { h: 1.75, a: 0.90 }, selected: true },
+        { id: 'm3', time: '23:00', league: 'İtalya Süper Kupa', home: 'Inter', away: 'Lazio', source: 'İddaa', featured: true, pick: 'MS 1', pickOdd: 1.58, odds1X2: { ms1: 1.58, msx: 3.48, ms2: 3.59 }, xg: { h: 1.70, a: 1.00 }, selected: true },
+        { id: 'm4', time: '21:45', league: 'Portekiz Primeira', home: 'Sporting Braga', away: 'Académico Viseu', source: 'İddaa / Global', featured: true, pick: '2.5 Üst', pickOdd: 1.53, odds1X2: { ms1: 1.39, msx: 5.09, ms2: 8.85 }, overrideConf: 0.62, xg: { h: 2.15, a: 0.80 }, selected: true },
+        { id: 'm5', time: '23:45', league: 'Portekiz Primeira', home: 'Sporting Lizbon', away: 'Estoril Praia', source: 'Global Ort.', featured: true, pick: 'MS 1', pickOdd: 1.18, odds1X2: { ms1: 1.18, msx: 9.20, ms2: 16.00 }, xg: { h: 2.75, a: 0.55 }, selected: false },
+        { id: 'm6', time: '20:30', league: 'G. Afrika Premier', home: 'Orlando Pirates', away: 'Polokwane City', source: 'Global Ort.', featured: false, pick: 'MS 1', pickOdd: 1.28, odds1X2: { ms1: 1.28, msx: 4.20, ms2: 9.40 }, xg: { h: 1.95, a: 0.55 }, selected: true },
+        { id: 'm7', time: '18:00', league: 'Mısır Premier Lig', home: 'Asyut Petroleum', away: 'ENPPI Club', source: 'İddaa / Global', featured: false, pick: '2.5 Alt', pickOdd: 1.34, odds1X2: { ms1: 4.33, msx: 3.13, ms2: 1.91 }, overrideConf: 0.64, xg: { h: 0.70, a: 1.25 }, selected: true },
+        { id: 'm8', time: '21:00', league: 'Mısır Premier Lig', home: 'National Bank', away: 'El Qanah', source: 'Global Ort.', featured: false, pick: 'MS 1', pickOdd: 1.75, odds1X2: { ms1: 1.75, msx: 3.40, ms2: 4.50 }, xg: { h: 1.45, a: 0.80 }, selected: false },
+        { id: 'm9', time: '21:00', league: 'Portekiz 2. Lig', home: 'União de Leiria', away: 'FC Felgueiras', source: 'Global Ort.', featured: false, pick: 'MS 1', pickOdd: 1.96, odds1X2: { ms1: 1.96, msx: 3.46, ms2: 3.57 }, xg: { h: 1.50, a: 1.05 }, selected: false },
+        { id: 'm10', time: '21:00', league: 'Portekiz 2. Lig', home: 'FC Porto II', away: 'Sporting CP II', source: 'Global Ort.', featured: false, pick: 'MS 2', pickOdd: 1.88, odds1X2: { ms1: 3.75, msx: 3.62, ms2: 1.88 }, xg: { h: 1.05, a: 1.65 }, selected: false },
+        { id: 'm11', time: '18:00', league: 'Mısır Premier Lig', home: 'Abu Qair Semad', away: 'Wadi Degla', source: 'Global Ort.', featured: false, pick: 'MS 2', pickOdd: 2.15, odds1X2: { ms1: 4.00, msx: 3.02, ms2: 2.15 }, xg: { h: 0.80, a: 1.30 }, selected: false },
+        { id: 'm12', time: '21:00', league: 'Mısır Premier Lig', home: 'Ghazl El Mahallah', away: 'Al Mokawloon', source: 'Global Ort.', featured: false, pick: 'MS 2', pickOdd: 2.33, odds1X2: { ms1: 4.00, msx: 2.82, ms2: 2.33 }, xg: { h: 0.75, a: 1.15 }, selected: false },
+        { id: 'm13', time: '22:00', league: 'İngiltere PL Kupası U21', home: 'Charlton U21', away: 'Stoke City U21', source: 'Global Ort.', featured: false, pick: 'MS 1', pickOdd: 2.25, odds1X2: { ms1: 2.25, msx: 3.60, ms2: 2.45 }, xg: { h: 1.65, a: 1.50 }, selected: false }
+      ]
+    };
+
+    let bulletinLabel = DEFAULT_BULLETIN.label;
+    let bulletinSourceNote = DEFAULT_BULLETIN.source_note;
+    let TODAY_MATCHES = JSON.parse(JSON.stringify(DEFAULT_BULLETIN.matches));
+
+    try {
+      const savedBulletin = localStorage.getItem('bahislab_custom_bulletin_v1');
+      if (savedBulletin) {
+        const parsed = JSON.parse(savedBulletin);
+        if (parsed && Array.isArray(parsed.matches) && parsed.matches.length > 0) {
+          TODAY_MATCHES = parsed.matches;
+          bulletinLabel = parsed.label || bulletinLabel;
+          bulletinSourceNote = parsed.source_note || 'Özel güncel bülten';
+        }
+      }
+    } catch (e) {
+      // Ignore storage error
+    }
+
+    function saveBulletin() {
+      try {
+        localStorage.setItem('bahislab_custom_bulletin_v1', JSON.stringify({
+          label: bulletinLabel,
+          source_note: bulletinSourceNote,
+          matches: TODAY_MATCHES
+        }));
+      } catch (e) {
+        // Ignore storage error
+      }
+    }
+
+    function updateBulletinMetaUI() {
+      document.getElementById('header-subtitle').textContent = `${bulletinLabel} · Poisson · EV & Kelly`;
+      document.getElementById('bulletin-date-badge').innerHTML = `<i data-lucide="radio" class="h-3 w-3"></i> ${bulletinLabel} · Güncel Bülten`;
+      document.getElementById('bulletin-source-note').textContent = `Kaynak: ${bulletinSourceNote}`;
+    }
+
+    function getMatchConfidence(m) {
+      if (m.overrideConf) return m.overrideConf;
+      const o = m.odds1X2 || { ms1: 2, msx: 3.2, ms2: 3.2 };
+      const s = (1 / o.ms1) + (1 / o.msx) + (1 / o.ms2);
+      if (m.pick === 'MS 1') return (1 / o.ms1) / s;
+      if (m.pick === 'MS X') return (1 / o.msx) / s;
+      if (m.pick === 'MS 2') return (1 / o.ms2) / s;
+      return 0.55;
+    }
+
+    const PRESETS = {
+      derbi: {
+        homeName: 'Inter', awayName: 'Lazio',
+        homeAtt: 1.65, homeDef: 1.05, awayAtt: 1.45, awayDef: 1.20,
+        leagueAvg: 1.35, homeAdv: 1.12,
+        odds: { ms1: 1.58, msx: 3.48, ms2: 3.59, o25: 1.85, u25: 1.95, btts: 1.72, bttsNo: 2.05 }
+      },
+      favori: {
+        homeName: 'Sporting Braga', awayName: 'Académico Viseu',
+        homeAtt: 2.35, homeDef: 0.75, awayAtt: 0.85, awayDef: 1.85,
+        leagueAvg: 1.35, homeAdv: 1.15,
+        odds: { ms1: 1.39, msx: 5.09, ms2: 8.85, o25: 1.53, u25: 2.30, btts: 2.05, bttsNo: 1.75 }
+      },
+      gollu: {
+        homeName: 'Hücum Takımı X', awayName: 'Hücum Takımı Y',
+        homeAtt: 2.10, homeDef: 1.65, awayAtt: 1.90, awayDef: 1.70,
+        leagueAvg: 1.45, homeAdv: 1.08,
+        odds: { ms1: 2.05, msx: 3.70, ms2: 3.10, o25: 1.52, u25: 2.45, btts: 1.55, bttsNo: 2.35 }
+      },
+      kisir: {
+        homeName: 'Asyut Petroleum', awayName: 'ENPPI Club',
+        homeAtt: 0.95, homeDef: 0.80, awayAtt: 0.80, awayDef: 0.85,
+        leagueAvg: 1.25, homeAdv: 1.08,
+        odds: { ms1: 4.33, msx: 3.13, ms2: 1.91, o25: 2.65, u25: 1.34, btts: 2.25, bttsNo: 1.62 }
+      }
+    };
+
+    const MARKETS = [
+      { key: 'ms1', label: 'MS 1 (Ev Sahibi)' },
+      { key: 'msx', label: 'MS X (Beraberlik)' },
+      { key: 'ms2', label: 'MS 2 (Deplasman)' },
+      { key: 'o25', label: '2.5 Üst' },
+      { key: 'u25', label: '2.5 Alt' },
+      { key: 'btts', label: 'KG Var' },
+      { key: 'bttsNo', label: 'KG Yok' }
+    ];
+
+    let activeFilter = 'all';
+    let inputMode = 'stats';
+    let odds = { ...PRESETS.derbi.odds };
+    let currentProbs = {};
+    let goalsChart = null;
+    let pnlChart = null;
+    let bulletinChart = null;
+    let toastTimer = null;
+
+    let trackerItems = [];
+    try {
+      const saved = localStorage.getItem('bahis_analiz_tracker_v1');
+      if (saved) trackerItems = JSON.parse(saved);
+    } catch (e) {
+      trackerItems = [];
+    }
+
+    function saveTracker() {
+      try {
+        localStorage.setItem('bahis_analiz_tracker_v1', JSON.stringify(trackerItems));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('hidden');
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => el.classList.add('hidden'), 300);
+      }, 2400);
+    }
+
+    function fmtTL(val) {
+      return Math.round(val).toLocaleString('tr-TR') + ' TL';
+    }
+    function fmtPct(p) {
+      return '%' + (p * 100).toFixed(1);
+    }
+    function fmtOdds(p) {
+      return p <= 0.001 ? '99.9' : (1 / p).toFixed(2);
+    }
+
+    // --- BULLETIN ---
+    function getFilteredMatches() {
+      return TODAY_MATCHES.filter(m => {
+        if (activeFilter === 'iddaa') return (m.source || '').includes('İddaa');
+        if (activeFilter === 'featured') return m.featured;
+        if (activeFilter === 'highconf') return getMatchConfidence(m) >= 0.55;
+        return true;
+      });
+    }
+
+    function getAllocations() {
+      const bankroll = Math.max(0, parseFloat(document.getElementById('bulletin-bankroll').value) || 0);
+      const strategy = document.getElementById('bulletin-strategy').value;
+      const selected = TODAY_MATCHES.filter(m => m.selected);
+
+      const strategyDescs = {
+        confidence: 'Seçili maçlara model güven oranına göre ağırlıklı tutar dağıtır; kasa tek dokunuşla otomatik bölünür.',
+        equal: 'Toplam kasanızı seçili tüm maçlara eşit tutarlarda (flat stake) böler.',
+        safe50: 'Riski azaltmak için kasanızın yalnızca %50’sini seçili maçlara güven ağırlıklı dağıtır.',
+        safe25: 'Korumalı oyun planı: Kasanızın %25’i seçili maçlara dağıtılır, %75’i yedekte tutulur.'
+      };
+      document.getElementById('strategy-desc').textContent = strategyDescs[strategy] || '';
+
+      let deployable = bankroll;
+      if (strategy === 'safe50') deployable = bankroll * 0.5;
+      if (strategy === 'safe25') deployable = bankroll * 0.25;
+
+      const map = {};
+      if (selected.length === 0 || deployable <= 0) return { map, bankroll, selected };
+
+      if (strategy === 'equal') {
+        const each = deployable / selected.length;
+        selected.forEach(m => { map[m.id] = each; });
+      } else {
+        const totalW = selected.reduce((acc, m) => acc + Math.pow(getMatchConfidence(m), 1.5), 0);
+        selected.forEach(m => {
+          const w = Math.pow(getMatchConfidence(m), 1.5);
+          map[m.id] = totalW > 0 ? deployable * (w / totalW) : 0;
+        });
+      }
+      return { map, bankroll, selected };
+    }
+
+    function renderBulletin() {
+      updateBulletinMetaUI();
+      const { map, bankroll, selected } = getAllocations();
+      const filtered = getFilteredMatches();
+
+      let totalStake = 0, totalGross = 0, comboOdds = 1;
+      const chartLabels = [], chartStakes = [], chartProfits = [];
+
+      selected.forEach(m => {
+        const stake = map[m.id] || 0;
+        const gross = stake * m.pickOdd;
+        totalStake += stake;
+        totalGross += gross;
+        comboOdds *= m.pickOdd;
+        chartLabels.push(`${m.home.slice(0, 7)}–${m.away.slice(0, 7)}`);
+        chartStakes.push(Math.round(stake));
+        chartProfits.push(Math.round(gross - stake));
+      });
+
+      const totalNet = totalGross - totalStake;
+      const avgOdds = selected.length > 0 ? selected.reduce((s, m) => s + m.pickOdd, 0) / selected.length : 0;
+      const roiPct = totalStake > 0 ? (totalNet / totalStake) * 100 : 0;
+
+      document.getElementById('sum-stake').textContent = fmtTL(totalStake);
+      document.getElementById('sum-count').textContent = `${selected.length} maç seçili`;
+      document.getElementById('sum-gross').textContent = fmtTL(totalGross);
+      document.getElementById('sum-avg-odds').textContent = `Ort. oran: ${avgOdds.toFixed(2)}`;
+      document.getElementById('sum-net').textContent = (totalNet >= 0 ? '+' : '') + fmtTL(totalNet);
+      document.getElementById('sum-roi-pot').textContent = `+${roiPct.toFixed(1)}% potansiyel getiri`;
+
+      const comboStake = Math.round(bankroll * 0.10);
+      document.getElementById('sum-combo-odds').textContent = selected.length > 0 ? `${comboOdds.toFixed(2)} oran` : '—';
+      document.getElementById('sum-combo-win').textContent = selected.length > 0
+        ? `Kasanın %10'u (${fmtTL(comboStake)}) → ${fmtTL(comboStake * comboOdds)}`
+        : 'En az 1 maç seçin';
+
+      const tbody = document.getElementById('bulletin-body');
+      tbody.innerHTML = filtered.map(m => {
+        const conf = getMatchConfidence(m);
+        const stake = m.selected ? (map[m.id] || 0) : 0;
+        const gross = stake * m.pickOdd;
+        const net = gross - stake;
+        const isIddaa = (m.source || '').includes('İddaa');
+        const srcBadge = isIddaa
+          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+          : 'bg-slate-700/60 text-slate-300 border-slate-600/50';
+        const confColor = conf >= 0.65 ? 'text-emerald-400' : conf >= 0.52 ? 'text-amber-300' : 'text-sky-300';
+
+        return `
+          <tr class="transition ${m.selected ? 'bg-emerald-500/[0.04] hover:bg-emerald-500/[0.08]' : 'opacity-70 hover:opacity-100 hover:bg-surface-700/30'}">
+            <td class="px-3 py-3 text-center">
+              <input type="checkbox" data-match-toggle="${m.id}" ${m.selected ? 'checked' : ''} class="h-4 w-4 rounded cursor-pointer" />
+            </td>
+            <td class="px-3 py-3 whitespace-nowrap">
+              <div class="font-mono text-xs font-bold text-white">${m.time}</div>
+              <div class="text-[11px] text-slate-400">${m.league}</div>
+            </td>
+            <td class="px-3 py-3">
+              <div class="font-semibold text-white">${m.home} <span class="text-slate-500 font-normal">vs</span> ${m.away}</div>
+              <span class="mt-0.5 inline-block rounded border px-1.5 py-0.2 text-[10px] font-medium ${srcBadge}">${m.source || 'Özel'}</span>
+            </td>
+            <td class="px-3 py-3 whitespace-nowrap">
+              <span class="inline-flex items-center rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-300">${m.pick}</span>
+            </td>
+            <td class="px-3 py-3 text-center font-mono font-bold text-white">${Number(m.pickOdd).toFixed(2)}</td>
+            <td class="px-3 py-3 text-center font-mono font-semibold ${confColor}">${fmtPct(conf)}</td>
+            <td class="px-3 py-3 text-right font-mono ${stake > 0 ? 'font-bold text-white' : 'text-slate-500'}">${stake > 0 ? fmtTL(stake) : '—'}</td>
+            <td class="px-3 py-3 text-right font-mono ${gross > 0 ? 'text-emerald-300' : 'text-slate-500'}">${gross > 0 ? fmtTL(gross) : '—'}</td>
+            <td class="px-3 py-3 text-right font-mono ${net > 0 ? 'font-bold text-emerald-400' : 'text-slate-500'}">${net > 0 ? '+' + fmtTL(net) : '—'}</td>
+            <td class="px-3 py-3 text-center whitespace-nowrap">
+              <button data-analyze-id="${m.id}" class="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-surface-900 px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:border-emerald-500 hover:text-emerald-300">
+                <i data-lucide="microscope" class="h-3.5 w-3.5"></i>
+                Analiz
+              </button>
+              <button data-remove-match="${m.id}" class="ml-1 inline-flex items-center rounded-lg p-1 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition" title="Sil">
+                <i data-lucide="x" class="h-3.5 w-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+
+      tbody.querySelectorAll('input[data-match-toggle]').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const id = e.target.getAttribute('data-match-toggle');
+          const m = TODAY_MATCHES.find(x => x.id === id);
+          if (m) {
+            m.selected = e.target.checked;
+            saveBulletin();
+            renderBulletin();
+          }
+        });
+      });
+
+      tbody.querySelectorAll('button[data-remove-match]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-remove-match');
+          TODAY_MATCHES = TODAY_MATCHES.filter(x => x.id !== id);
+          saveBulletin();
+          renderBulletin();
+          showToast('Maç bültenden kaldırıldı');
+        });
+      });
+
+      tbody.querySelectorAll('button[data-analyze-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-analyze-id');
+          const m = TODAY_MATCHES.find(x => x.id === id);
+          if (!m) return;
+          document.getElementById('home-name').value = m.home;
+          document.getElementById('away-name').value = m.away;
+          document.getElementById('direct-home-xg').value = m.xg ? m.xg.h : 1.5;
+          document.getElementById('direct-away-xg').value = m.xg ? m.xg.a : 1.1;
+          const o = m.odds1X2 || { ms1: 2.0, msx: 3.3, ms2: 3.3 };
+          odds = { ...odds, ms1: o.ms1, msx: o.msx, ms2: o.ms2 };
+          if (m.pick === '2.5 Üst') odds.o25 = m.pickOdd;
+          if (m.pick === '2.5 Alt') odds.u25 = m.pickOdd;
+          document.getElementById('mode-xg').click();
+          switchTab('poisson');
+          showToast(`${m.home} vs ${m.away} analize aktarıldı`);
+        });
+      });
+
+      renderBulletinChart(chartLabels, chartStakes, chartProfits);
+    }
+
+    function renderBulletinChart(labels, stakes, profits) {
+      const ctx = document.getElementById('bulletinChart').getContext('2d');
+      if (bulletinChart) {
+        bulletinChart.data.labels = labels.length ? labels : ['Maç Seçin'];
+        bulletinChart.data.datasets[0].data = stakes.length ? stakes : [0];
+        bulletinChart.data.datasets[1].data = profits.length ? profits : [0];
+        bulletinChart.update();
+        return;
+      }
+
+      bulletinChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels.length ? labels : ['Maç Seçin'],
+          datasets: [
+            { label: 'Yatırılan (TL)', data: stakes.length ? stakes : [0], backgroundColor: 'rgba(56, 189, 248, 0.7)', borderRadius: 6 },
+            { label: 'Potansiyel Net Kâr (TL)', data: profits.length ? profits : [0], backgroundColor: 'rgba(16, 185, 129, 0.85)', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { color: '#cbd5e1', font: { size: 11 } } },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              borderColor: '#334155',
+              borderWidth: 1,
+              callbacks: { label: (c) => `${c.dataset.label}: ${c.raw.toLocaleString('tr-TR')} TL` }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+            y: {
+              grid: { color: 'rgba(148,163,184,0.1)' },
+              ticks: { color: '#94a3b8', font: { size: 11 }, callback: (v) => v.toLocaleString('tr-TR') + ' TL' }
+            }
+          }
+        }
+      });
+    }
+
+    // --- POISSON ---
+    function factorial(n) { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
+    function poissonPMF(lambda, k) { return (Math.pow(lambda, k) * Math.exp(-lambda)) / factorial(k); }
+
+    function computeModel() {
+      const homeName = document.getElementById('home-name').value.trim() || 'Ev Sahibi';
+      const awayName = document.getElementById('away-name').value.trim() || 'Deplasman';
+
+      let lambdaHome, lambdaAway;
+      if (inputMode === 'stats') {
+        const homeAtt = parseFloat(document.getElementById('home-att').value) || 1.3;
+        const homeDef = parseFloat(document.getElementById('home-def').value) || 1.1;
+        const awayAtt = parseFloat(document.getElementById('away-att').value) || 1.2;
+        const awayDef = parseFloat(document.getElementById('away-def').value) || 1.2;
+        const leagueAvg = parseFloat(document.getElementById('league-avg').value) || 1.35;
+        const homeAdv = parseFloat(document.getElementById('home-adv').value) || 1.12;
+
+        document.getElementById('val-home-att').textContent = homeAtt.toFixed(2);
+        document.getElementById('val-home-def').textContent = homeDef.toFixed(2);
+        document.getElementById('val-away-att').textContent = awayAtt.toFixed(2);
+        document.getElementById('val-away-def').textContent = awayDef.toFixed(2);
+        document.getElementById('val-league-avg').textContent = leagueAvg.toFixed(2);
+        document.getElementById('val-home-adv').textContent = homeAdv.toFixed(2) + 'x';
+
+        lambdaHome = Math.max(0.05, (homeAtt / leagueAvg) * (awayDef / leagueAvg) * leagueAvg * homeAdv);
+        lambdaAway = Math.max(0.05, (awayAtt / leagueAvg) * (homeDef / leagueAvg) * leagueAvg);
+      } else {
+        lambdaHome = parseFloat(document.getElementById('direct-home-xg').value) || 1.5;
+        lambdaAway = parseFloat(document.getElementById('direct-away-xg').value) || 1.1;
+        document.getElementById('val-direct-home-xg').textContent = lambdaHome.toFixed(2);
+        document.getElementById('val-direct-away-xg').textContent = lambdaAway.toFixed(2);
+      }
+
+      document.getElementById('out-lambda-home').textContent = lambdaHome.toFixed(2);
+      document.getElementById('out-lambda-away').textContent = lambdaAway.toFixed(2);
+      document.getElementById('out-lambda-total').textContent = (lambdaHome + lambdaAway).toFixed(2);
+      document.getElementById('value-match-label').textContent = `${homeName} vs ${awayName}`;
+
+      const maxGoals = 10;
+      const homeP = Array.from({ length: maxGoals + 1 }, (_, k) => poissonPMF(lambdaHome, k));
+      const awayP = Array.from({ length: maxGoals + 1 }, (_, k) => poissonPMF(lambdaAway, k));
+
+      let pHome = 0, pDraw = 0, pAway = 0, pO15 = 0, pO25 = 0, pO35 = 0, pBTTS = 0;
+      const totalGoalsDist = new Array(8).fill(0);
+      let bestScore = { h: 0, a: 0, p: -1 };
+      const matrix = [];
+
+      for (let h = 0; h <= maxGoals; h++) {
+        for (let a = 0; a <= maxGoals; a++) {
+          const p = homeP[h] * awayP[a];
+          if (h > a) pHome += p;
+          else if (h === a) pDraw += p;
+          else pAway += p;
+          const tot = h + a;
+          if (tot > 1.5) pO15 += p;
+          if (tot > 2.5) pO25 += p;
+          if (tot > 3.5) pO35 += p;
+          if (h > 0 && a > 0) pBTTS += p;
+          totalGoalsDist[Math.min(tot, 7)] += p;
+          if (p > bestScore.p) bestScore = { h, a, p };
+          if (h <= 4 && a <= 4) matrix.push({ h, a, p });
+        }
+      }
+
+      const sum1X2 = pHome + pDraw + pAway;
+      pHome /= sum1X2; pDraw /= sum1X2; pAway /= sum1X2;
+
+      currentProbs = {
+        ms1: pHome, msx: pDraw, ms2: pAway,
+        o25: pO25, u25: Math.max(0, 1 - pO25),
+        btts: pBTTS, bttsNo: Math.max(0, 1 - pBTTS),
+        homeName, awayName
+      };
+
+      document.getElementById('prob-ms1').textContent = fmtPct(pHome);
+      document.getElementById('prob-msx').textContent = fmtPct(pDraw);
+      document.getElementById('prob-ms2').textContent = fmtPct(pAway);
+      document.getElementById('fair-ms1').textContent = fmtOdds(pHome);
+      document.getElementById('fair-msx').textContent = fmtOdds(pDraw);
+      document.getElementById('fair-ms2').textContent = fmtOdds(pAway);
+      document.getElementById('bar-ms1').style.width = (pHome * 100).toFixed(1) + '%';
+      document.getElementById('bar-msx').style.width = (pDraw * 100).toFixed(1) + '%';
+      document.getElementById('bar-ms2').style.width = (pAway * 100).toFixed(1) + '%';
+
+      document.getElementById('prob-o15').textContent = fmtPct(pO15);
+      document.getElementById('fair-o15').textContent = fmtOdds(pO15);
+      document.getElementById('prob-o25').textContent = fmtPct(pO25);
+      document.getElementById('prob-u25').textContent = fmtPct(1 - pO25);
+      document.getElementById('prob-o35').textContent = fmtPct(pO35);
+      document.getElementById('fair-o35').textContent = fmtOdds(pO35);
+      document.getElementById('prob-btts').textContent = fmtPct(pBTTS);
+      document.getElementById('prob-btts-no').textContent = fmtPct(1 - pBTTS);
+
+      const outcomes = [
+        { label: `${homeName} Galibiyeti (MS 1)`, p: pHome },
+        { label: 'Beraberlik (MS X)', p: pDraw },
+        { label: `${awayName} Galibiyeti (MS 2)`, p: pAway }
+      ].sort((a, b) => b.p - a.p);
+      document.getElementById('best-pick-title').textContent = outcomes[0].label;
+      document.getElementById('best-pick-prob').textContent = fmtPct(outcomes[0].p);
+      document.getElementById('best-pick-desc').textContent =
+        `Adil oran: ${fmtOdds(outcomes[0].p)} · En olası skor: ${bestScore.h}-${bestScore.a} (${fmtPct(bestScore.p)})`;
+
+      renderScoreMatrix(matrix, bestScore.p);
+      renderGoalsChart(totalGoalsDist);
+      renderEVTable();
+    }
+
+    function renderScoreMatrix(matrix, maxP) {
+      const container = document.getElementById('score-matrix');
+      let html = `<div class="p-1 text-[10px] font-semibold text-slate-500">E\\D</div>`;
+      for (let a = 0; a <= 4; a++) html += `<div class="p-1 text-[10px] font-bold text-sky-400">${a}</div>`;
+      for (let h = 0; h <= 4; h++) {
+        html += `<div class="flex items-center justify-center p-1 text-[10px] font-bold text-emerald-400">${h}</div>`;
+        for (let a = 0; a <= 4; a++) {
+          const cell = matrix.find(m => m.h === h && m.a === a);
+          const p = cell ? cell.p : 0;
+          const intensity = maxP > 0 ? p / maxP : 0;
+          const bg = `rgba(16, 185, 129, ${(0.08 + intensity * 0.72).toFixed(2)})`;
+          const textColor = intensity > 0.55 ? 'text-slate-950 font-bold' : 'text-slate-200';
+          html += `
+            <div class="heatmap-cell rounded-lg py-2 px-1 ${textColor}" style="background:${bg}" title="${h}-${a}: ${(p * 100).toFixed(2)}% (Adil: ${fmtOdds(p)})">
+              <div class="text-[10px] opacity-80 leading-none mb-0.5">${h}-${a}</div>
+              <div class="font-mono text-[10px]">${(p * 100).toFixed(1)}%</div>
+            </div>
+          `;
+        }
+      }
+      container.innerHTML = html;
+    }
+
+    function renderGoalsChart(dist) {
+      const ctx = document.getElementById('goalsChart').getContext('2d');
+      const labels = ['0', '1', '2', '3', '4', '5', '6', '7+'];
+      const data = dist.map(d => +(d * 100).toFixed(1));
+      if (goalsChart) { goalsChart.data.datasets[0].data = data; goalsChart.update(); return; }
+      goalsChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Olasılık (%)', data,
+            backgroundColor: ['rgba(148,163,184,0.45)','rgba(148,163,184,0.55)','rgba(56,189,248,0.65)','rgba(16,185,129,0.75)','rgba(16,185,129,0.65)','rgba(245,158,11,0.6)','rgba(245,158,11,0.5)','rgba(244,63,94,0.5)'],
+            borderRadius: 6, borderSkipped: false
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0f172a', borderColor: '#334155', borderWidth: 1, callbacks: { label: (c) => `Olasılık: %${c.raw}` } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 11 } } },
+            y: { grid: { color: 'rgba(148,163,184,0.1)' }, ticks: { color: '#94a3b8', font: { size: 11 }, callback: (v) => '%' + v } }
+          }
+        }
+      });
+    }
+
+    // --- EV & KELLY ---
+    function renderEVTable() {
+      const tbody = document.getElementById('ev-table-body');
+      const bankroll = Math.max(0, parseFloat(document.getElementById('bankroll-input').value) || 0);
+      const kellyFrac = parseFloat(document.getElementById('kelly-fraction').value) || 0.25;
+
+      const impliedSum = (1 / (odds.ms1 || 1)) + (1 / (odds.msx || 1)) + (1 / (odds.ms2 || 1));
+      const margin = (impliedSum - 1) * 100;
+      const marginEl = document.getElementById('bookie-margin');
+      const marginLabel = document.getElementById('bookie-margin-label');
+      marginEl.textContent = '%' + margin.toFixed(2);
+      if (margin < 4) { marginEl.className = 'font-mono text-2xl font-extrabold text-emerald-400'; marginLabel.textContent = 'Düşük Marj'; }
+      else if (margin <= 7) { marginEl.className = 'font-mono text-2xl font-extrabold text-amber-400'; marginLabel.textContent = 'Standart'; }
+      else { marginEl.className = 'font-mono text-2xl font-extrabold text-rose-400'; marginLabel.textContent = 'Yüksek Marj'; }
+
+      tbody.innerHTML = MARKETS.map(m => {
+        const p = currentProbs[m.key] || 0;
+        const fair = p > 0.001 ? 1 / p : 99.9;
+        const odd = Math.max(1.01, parseFloat(odds[m.key]) || 1.01);
+        const ev = (p * odd) - 1;
+        const evPct = ev * 100;
+        const b = odd - 1;
+        const rawKelly = b > 0 ? ((b * p) - (1 - p)) / b : 0;
+        const stake = Math.round(bankroll * Math.max(0, Math.min(0.25, rawKelly * kellyFrac)));
+
+        let evBadge = evPct >= 3
+          ? `<span class="inline-flex items-center rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-xs font-bold text-emerald-400">+%${evPct.toFixed(1)} Değerli</span>`
+          : evPct > 0
+            ? `<span class="inline-flex items-center rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-amber-300">+%${evPct.toFixed(1)}</span>`
+            : `<span class="inline-flex items-center rounded-md bg-rose-500/10 px-2 py-0.5 font-mono text-xs text-rose-400">%${evPct.toFixed(1)}</span>`;
+
+        return `
+          <tr class="hover:bg-surface-700/30 transition">
+            <td class="px-5 py-3 font-medium text-white">${m.label}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-300">${fmtPct(p)}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-400">${fair.toFixed(2)}</td>
+            <td class="px-4 py-3 text-center">
+              <input data-odd-key="${m.key}" type="number" min="1.01" max="50" step="0.01" value="${odd.toFixed(2)}"
+                class="w-20 rounded-lg border border-slate-700 bg-surface-900 px-2 py-1 text-center font-mono text-sm font-semibold text-white outline-none focus:border-emerald-500" />
+            </td>
+            <td class="px-4 py-3 text-right">${evBadge}</td>
+            <td class="px-4 py-3 text-right font-mono ${stake > 0 ? 'font-bold text-emerald-400' : 'text-slate-500'}">${stake > 0 ? fmtTL(stake) : 'Pas Geç'}</td>
+            <td class="px-5 py-3 text-center">
+              <button data-add-market="${m.key}" data-stake="${stake > 0 ? stake : 100}"
+                class="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950">
+                <i data-lucide="plus" class="h-3.5 w-3.5"></i> Ekle
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+
+      tbody.querySelectorAll('input[data-odd-key]').forEach(inp => {
+        inp.addEventListener('change', (e) => {
+          const k = e.target.getAttribute('data-odd-key');
+          const v = parseFloat(e.target.value);
+          if (!isNaN(v) && v >= 1.01) { odds[k] = v; renderEVTable(); }
+        });
+      });
+
+      tbody.querySelectorAll('button[data-add-market]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-add-market');
+          const market = MARKETS.find(x => x.key === k);
+          const stake = parseInt(btn.getAttribute('data-stake'), 10) || 100;
+          trackerItems.unshift({
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            match: `${currentProbs.homeName} vs ${currentProbs.awayName}`,
+            marketLabel: market ? market.label : k,
+            odds: parseFloat(odds[k]) || 1.5,
+            prob: currentProbs[k] || 0.5,
+            stake, status: 'pending'
+          });
+          saveTracker(); renderTracker();
+          showToast(`${market ? market.label : k} listeye eklendi`);
+        });
+      });
+    }
+
+    // --- TRACKER ---
+    function renderTracker() {
+      const badge = document.getElementById('tracker-badge');
+      if (badge) badge.textContent = trackerItems.length;
+      const body = document.getElementById('tracker-body');
+      const empty = document.getElementById('tracker-empty');
+
+      if (trackerItems.length === 0) {
+        body.innerHTML = ''; empty.classList.remove('hidden');
+      } else {
+        empty.classList.add('hidden');
+        body.innerHTML = trackerItems.map(item => {
+          const statusBtn = item.status === 'won'
+            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+            : item.status === 'lost'
+              ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+              : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+          const statusText = item.status === 'won' ? 'Kazandı' : item.status === 'lost' ? 'Kaybetti' : 'Bekliyor';
+          return `
+            <tr class="hover:bg-surface-700/30 transition">
+              <td class="px-4 py-3">
+                <div class="font-medium text-white">${item.match}</div>
+                <div class="text-[11px] text-slate-400">${item.marketLabel} · Model: ${fmtPct(item.prob)}</div>
+              </td>
+              <td class="px-3 py-3 text-right font-mono font-semibold text-white">${Number(item.odds).toFixed(2)}</td>
+              <td class="px-3 py-3 text-right font-mono text-slate-300">${fmtTL(item.stake)}</td>
+              <td class="px-3 py-3 text-center">
+                <button data-cycle-id="${item.id}" class="rounded-md border px-2.5 py-1 text-[11px] font-semibold transition ${statusBtn}">${statusText}</button>
+              </td>
+              <td class="px-3 py-3 text-right">
+                <button data-del-id="${item.id}" class="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition" title="Sil">
+                  <i data-lucide="trash-2" class="h-4 w-4"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+        lucide.createIcons();
+
+        body.querySelectorAll('button[data-cycle-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = parseInt(btn.getAttribute('data-cycle-id'), 10);
+            const it = trackerItems.find(x => x.id === id);
+            if (!it) return;
+            it.status = it.status === 'pending' ? 'won' : it.status === 'won' ? 'lost' : 'pending';
+            saveTracker(); renderTracker();
+          });
+        });
+        body.querySelectorAll('button[data-del-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = parseInt(btn.getAttribute('data-del-id'), 10);
+            trackerItems = trackerItems.filter(x => x.id !== id);
+            saveTracker(); renderTracker();
+          });
+        });
+      }
+
+      const settled = trackerItems.filter(x => x.status === 'won' || x.status === 'lost');
+      const wonCount = settled.filter(x => x.status === 'won').length;
+      const winRate = settled.length > 0 ? (wonCount / settled.length) * 100 : 0;
+      let totalStaked = 0, totalPnl = 0;
+      const curve = [0];
+      [...settled].reverse().forEach(it => {
+        totalStaked += it.stake;
+        totalPnl += it.status === 'won' ? it.stake * (it.odds - 1) : -it.stake;
+        curve.push(Math.round(totalPnl));
+      });
+      const roi = totalStaked > 0 ? (totalPnl / totalStaked) * 100 : 0;
+
+      document.getElementById('kpi-total').textContent = trackerItems.length;
+      document.getElementById('kpi-winrate').textContent = '%' + winRate.toFixed(1);
+      const pnlEl = document.getElementById('kpi-pnl');
+      pnlEl.textContent = (totalPnl >= 0 ? '+' : '') + fmtTL(totalPnl);
+      pnlEl.className = `mt-1 font-mono text-2xl font-extrabold ${totalPnl > 0 ? 'text-emerald-400' : totalPnl < 0 ? 'text-rose-400' : 'text-slate-200'}`;
+      const roiEl = document.getElementById('kpi-roi');
+      roiEl.textContent = (roi >= 0 ? '+' : '') + '%' + roi.toFixed(1);
+      roiEl.className = `mt-1 font-mono text-2xl font-extrabold ${roi > 0 ? 'text-emerald-400' : roi < 0 ? 'text-rose-400' : 'text-slate-200'}`;
+
+      renderPnlChart(curve);
+    }
+
+    function renderPnlChart(curve) {
+      const ctx = document.getElementById('pnlChart').getContext('2d');
+      const labels = curve.map((_, i) => i === 0 ? 'Başlangıç' : `#${i}`);
+      const isPositive = curve[curve.length - 1] >= 0;
+      if (pnlChart) {
+        pnlChart.data.labels = labels;
+        pnlChart.data.datasets[0].data = curve;
+        pnlChart.data.datasets[0].borderColor = isPositive ? '#10b981' : '#f43f5e';
+        pnlChart.data.datasets[0].backgroundColor = isPositive ? 'rgba(16,185,129,0.12)' : 'rgba(244,63,94,0.12)';
+        pnlChart.update();
+        return;
+      }
+      pnlChart = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'Kümülatif Kâr/Zarar (TL)', data: curve, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.12)', fill: true, tension: 0.3, pointRadius: 4 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0f172a', borderColor: '#334155', borderWidth: 1, callbacks: { label: (c) => `${c.raw >= 0 ? '+' : ''}${c.raw} TL` } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 11 } } },
+            y: { grid: { color: 'rgba(148,163,184,0.1)' }, ticks: { color: '#94a3b8', font: { size: 11 }, callback: (v) => v + ' TL' } }
+          }
+        }
+      });
+    }
+
+    // --- UPDATE / JSON IMPORT-EXPORT ---
+    function applyImportedJson(raw) {
+      try {
+        const data = JSON.parse(raw);
+        const list = Array.isArray(data) ? data : data.matches;
+        if (!Array.isArray(list) || list.length === 0) throw new Error('Geçersiz liste');
+        TODAY_MATCHES = list.map((m, idx) => ({
+          id: m.id || `imp_${Date.now()}_${idx}`,
+          time: m.time || '20:00',
+          league: m.league || 'Genel',
+          home: m.home || 'Ev',
+          away: m.away || 'Dep',
+          source: m.source || 'JSON',
+          featured: Boolean(m.featured),
+          pick: m.pick || 'MS 1',
+          pickOdd: parseFloat(m.pickOdd) || 1.5,
+          odds1X2: m.odds1X2 || { ms1: parseFloat(m.pickOdd) || 1.5, msx: 3.4, ms2: 3.4 },
+          overrideConf: m.overrideConf ? parseFloat(m.overrideConf) : undefined,
+          xg: m.xg || { h: 1.5, a: 1.1 },
+          selected: m.selected !== false
+        }));
+        bulletinLabel = data.label || 'Güncel Bülten (İçe Aktarıldı)';
+        bulletinSourceNote = data.source_note || 'Kullanıcı JSON güncellemesi';
+        saveBulletin();
+        renderBulletin();
+        switchTab('bulletin');
+        showToast(`${TODAY_MATCHES.length} maç başarıyla güncellendi`);
+      } catch (e) {
+        showToast('Hata: Geçerli bir bulten.json formatı değil');
+      }
+    }
+
+    // --- NAVIGATION & EVENTS ---
+    function switchTab(tabId) {
+      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn, .bottom-tab').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-tab') === tabId);
+      });
+      if (tabId === 'tracker') renderTracker();
+      if (tabId === 'bulletin') renderBulletin();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.querySelectorAll('.tab-btn, .bottom-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+    });
+
+    document.getElementById('bulletin-bankroll').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!isNaN(val) && val >= 0) document.getElementById('bankroll-input').value = val;
+      renderBulletin();
+    });
+
+    document.querySelectorAll('.quick-bank-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const v = btn.getAttribute('data-quick-bank');
+        document.getElementById('bulletin-bankroll').value = v;
+        document.getElementById('bankroll-input').value = v;
+        renderBulletin();
+      });
+    });
+
+    document.getElementById('bulletin-strategy').addEventListener('change', renderBulletin);
+
+    document.querySelectorAll('.filter-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.getAttribute('data-filter');
+        document.querySelectorAll('.filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+        renderBulletin();
+      });
+    });
+
+    document.getElementById('toggle-all-matches').addEventListener('click', () => {
+      const filtered = getFilteredMatches();
+      const allSelected = filtered.every(m => m.selected);
+      filtered.forEach(m => { m.selected = !allSelected; });
+      saveBulletin();
+      renderBulletin();
+    });
+
+    document.getElementById('add-selected-to-tracker').addEventListener('click', () => {
+      const { map, selected } = getAllocations();
+      if (selected.length === 0) { showToast('Önce en az bir maç seçin'); return; }
+      selected.forEach(m => {
+        trackerItems.unshift({
+          id: Date.now() + Math.floor(Math.random() * 100000),
+          match: `${m.home} vs ${m.away}`, marketLabel: m.pick,
+          odds: m.pickOdd, prob: getMatchConfidence(m),
+          stake: Math.round(map[m.id] || 0), status: 'pending'
+        });
+      });
+      saveTracker(); renderTracker();
+      showToast(`${selected.length} maç Analiz Listem'e eklendi`);
+    });
+
+    // Manual add match form
+    document.getElementById('add-match-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const time = document.getElementById('new-time').value.trim() || '20:00';
+      const league = document.getElementById('new-league').value.trim() || 'Özel';
+      const home = document.getElementById('new-home').value.trim();
+      const away = document.getElementById('new-away').value.trim();
+      const pick = document.getElementById('new-pick').value;
+      const odd = parseFloat(document.getElementById('new-odd').value) || 1.65;
+      const confPct = Math.min(95, Math.max(10, parseFloat(document.getElementById('new-conf').value) || 60));
+
+      TODAY_MATCHES.unshift({
+        id: `custom_${Date.now()}`,
+        time, league, home, away,
+        source: 'Özel',
+        featured: true,
+        pick, pickOdd: odd,
+        odds1X2: { ms1: odd, msx: 3.4, ms2: 3.4 },
+        overrideConf: confPct / 100,
+        xg: { h: 1.6, a: 1.1 },
+        selected: true
+      });
+      saveBulletin();
+      renderBulletin();
+      e.target.reset();
+      document.getElementById('new-time').value = '21:00';
+      document.getElementById('new-odd').value = '1.65';
+      document.getElementById('new-conf').value = '60';
+      showToast(`${home} vs ${away} bültene eklendi`);
+    });
+
+    document.getElementById('reset-bulletin-btn').addEventListener('click', () => {
+      TODAY_MATCHES = JSON.parse(JSON.stringify(DEFAULT_BULLETIN.matches));
+      bulletinLabel = DEFAULT_BULLETIN.label;
+      bulletinSourceNote = DEFAULT_BULLETIN.source_note;
+      try { localStorage.removeItem('bahislab_custom_bulletin_v1'); } catch (e) {}
+      renderBulletin();
+      showToast('Varsayılan 22 Aralık bültenine dönüldü');
+    });
+
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const payload = JSON.stringify({
+        updated_at: new Date().toISOString(),
+        label: bulletinLabel,
+        source_note: bulletinSourceNote,
+        matches: TODAY_MATCHES
+      }, null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'bulten.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      showToast('bulten.json indirildi');
+    });
+
+    document.getElementById('import-json-file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => applyImportedJson(reader.result);
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('apply-json-text-btn').addEventListener('click', () => {
+      const text = document.getElementById('import-json-text').value.trim();
+      if (!text) { showToast('Önce JSON metnini yapıştırın'); return; }
+      applyImportedJson(text);
+    });
+
+    // Mode switch
+    document.getElementById('mode-stats').addEventListener('click', () => {
+      inputMode = 'stats';
+      document.getElementById('mode-stats').className = 'rounded-md bg-slate-700 px-2 py-1 font-semibold text-white transition';
+      document.getElementById('mode-xg').className = 'rounded-md px-2 py-1 font-medium text-slate-400 transition hover:text-white';
+      document.getElementById('panel-stats').classList.remove('hidden');
+      document.getElementById('panel-xg').classList.add('hidden');
+      computeModel();
+    });
+
+    document.getElementById('mode-xg').addEventListener('click', () => {
+      inputMode = 'xg';
+      document.getElementById('mode-xg').className = 'rounded-md bg-slate-700 px-2 py-1 font-semibold text-white transition';
+      document.getElementById('mode-stats').className = 'rounded-md px-2 py-1 font-medium text-slate-400 transition hover:text-white';
+      document.getElementById('panel-xg').classList.remove('hidden');
+      document.getElementById('panel-stats').classList.add('hidden');
+      computeModel();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.getAttribute('data-preset')];
+        if (!p) return;
+        document.getElementById('home-name').value = p.homeName;
+        document.getElementById('away-name').value = p.awayName;
+        document.getElementById('home-att').value = p.homeAtt;
+        document.getElementById('home-def').value = p.homeDef;
+        document.getElementById('away-att').value = p.awayAtt;
+        document.getElementById('away-def').value = p.awayDef;
+        document.getElementById('league-avg').value = p.leagueAvg;
+        document.getElementById('home-adv').value = p.homeAdv;
+        odds = { ...p.odds };
+        inputMode = 'stats';
+        document.getElementById('mode-stats').click();
+        showToast(`${btn.textContent.trim()} yüklendi`);
+      });
+    });
+
+    ['home-name', 'away-name', 'home-att', 'home-def', 'away-att', 'away-def', 'league-avg', 'home-adv', 'direct-home-xg', 'direct-away-xg'].forEach(id => {
+      document.getElementById(id).addEventListener('input', computeModel);
+    });
+
+    document.getElementById('bankroll-input').addEventListener('input', renderEVTable);
+    document.getElementById('kelly-fraction').addEventListener('change', renderEVTable);
+
+    document.getElementById('clear-tracker').addEventListener('click', () => {
+      if (trackerItems.length === 0) return;
+      trackerItems = [];
+      saveTracker(); renderTracker();
+      showToast('Analiz listesi temizlendi');
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      renderBulletin();
+      computeModel();
+      renderTracker();
+
+      // Hosted PWA: fetch latest bulten.json automatically
+      fetch('./bulten.json', { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (data && Array.isArray(data.matches) && data.matches.length > 0) {
+            // Apply fresh bulletin only if user has no newer custom override or always refresh label
+            TODAY_MATCHES = data.matches;
+            bulletinLabel = data.label || bulletinLabel;
+            bulletinSourceNote = data.source_note || 'Otomatik günlük bülten';
+            renderBulletin();
+          }
+        })
+        .catch(() => {});
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
